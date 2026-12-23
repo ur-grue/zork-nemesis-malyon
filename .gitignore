@@ -1,0 +1,23 @@
+# Local game paths (spielpfad.txt is the former name), game data and patches never go into Git
+/game-path.txt
+spielpfad.txt
+*.zfs
+*.ZFS
+ZNEMMX/
+ZNEMSCR/
+DATA*/
+
+# Hidden working folders in the root (not .github)
+/.*/
+!/.github/
+
+# Local reports
+pruefung-*.md
+review-gesamt.md
+cso-gesamt.md
+
+# System
+.DS_Store
+
+# Test reports
+testResults.xml

@@ -1,0 +1,5 @@
+# Copy this file, name the copy game-path.txt and add one line without a leading #:
+# the folder that contains ZORKDOS.EXE. Examples:
+# Windows: C:\GOG Games\Zork Nemesis
+# macOS:   /Users/you/Games/Zork Nemesis
+# Linux:   /home/you/Games/Zork Nemesis

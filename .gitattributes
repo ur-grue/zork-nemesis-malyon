@@ -1,0 +1,7 @@
+* text=auto
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.sh text eol=lf
+*.command text eol=lf
+*.glsl text eol=lf
+*.glslp text eol=lf

@@ -1,0 +1,27 @@
+# Changelog
+
+## 1.0.0 (2026-12-22)
+
+First release of *Zork Nemesis: Malyon*. Play your own copy of *Zork Nemesis: The Forbidden Lands* full screen on a current Mac, Windows PC or Linux machine.
+
+### What you get
+
+- **One launcher per system.** Double-click it on macOS or Windows, or run it in a terminal on Linux. It starts the game in ScummVM, or in DOSBox Staging if ScummVM is not installed.
+- **Your game is found for you.** The launcher searches the usual GOG and Steam folders. If it finds nothing, it asks for the folder and remembers your choice.
+- **Your game stays as it is.** The launcher never writes to the game folder and never touches your own ScummVM settings.
+- **Subtitles.** The launcher offers to download the subtitle patch from The Zork Library, checks it and loads it in ScummVM.
+- **A sharper picture.** The Catmull-Rom shader is the default. Switches select a CRT look, two other presets or no shader.
+- **Clean sound.** ScummVM plays at 44.1 kHz, exactly twice the rate of the game's audio, which avoids scratchy music.
+- **Safe save games.** Saves have their own folder. On a Mac with iCloud Drive they go there.
+- **Linux without hassle.** The launcher also finds the Flatpak builds of ScummVM and DOSBox Staging, and passes folder names with `:` or `\` safely to them.
+- **Help when something is missing.** The launcher names the install command if ScummVM is missing or too old, and says why it refuses a folder. If a remembered game folder no longer holds the game, the launcher says so and remembers the new one it finds. `--dry-run` (`-DryRun` on Windows) shows what would start.
+
+### Good to know
+
+- You need your own copy of the game, in English, and ScummVM 2026.3.0 or newer (or DOSBox Staging).
+- Subtitles work only in ScummVM, not in DOSBox Staging.
+- On Windows, subtitles need the game on the same drive as your user folder.
+- The launcher writes a fresh ScummVM configuration at every start, so changes in the ScummVM menu do not last.
+- ScummVM has two known bugs in this game; see the [README](README.md#known-scummvm-bugs).
+
+To begin, follow the [quickstart](README.md#quickstart).
