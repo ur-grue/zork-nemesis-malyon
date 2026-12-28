@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.1 (2026-12-28)
+
+- **The launcher finds the folder that innoextract makes.** On macOS and Linux it now also looks in your home folder, and in the subfolder `app`.
+- **Unknown game versions are refused right away.** ScummVM names the game even for a version it cannot start. The launcher used to accept that folder, and ScummVM then failed.
+- **A Snap of ScummVM is skipped** with a note, because it cannot read the launcher's files.
+- **Clearer Linux instructions.** Ubuntu's own ScummVM package is too old, so the README points to the Flatpak, and says what to do if innoextract is too old for the installer.
+- Tests no longer depend on the programs installed on the machine.
+
 ## 1.0.0 (2026-12-22)
 
 First release of *Zork Nemesis: Malyon*. Play your own copy of *Zork Nemesis: The Forbidden Lands* full screen on a current Mac, Windows PC or Linux machine.

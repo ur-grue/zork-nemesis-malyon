@@ -11,9 +11,14 @@ setup() {
   [ -n "$REAL" ]
   [ -n "$TIMEOUT" ]
   setup_environment
-  # Wrapper: same --config= copy, but --list-targets instead of starting the game.
+  # Wrapper: same --config= copy, but --list-targets instead of starting the game. The empty test game
+  # cannot pass the real --detect, so the wrapper confirms it.
   cat > "$FAKES/scummvm" <<WRAPPER
 #!/bin/bash
+case "\$1" in
+  --detect) echo "zvision:znemesis  Zork Nemesis"; exit 0 ;;
+  --version) exec "$REAL" --version ;;
+esac
 for a in "\$@"; do
   case "\$a" in --config=*) cfg="\$a" ;; esac
 done

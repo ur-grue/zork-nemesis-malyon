@@ -19,6 +19,7 @@ ZN_SEARCH_ROOTS=(
   "$HOME/.steam/steam/steamapps/common"
   "$HOME/.var/app/com.valvesoftware.Steam/.local/share/Steam/steamapps/common"
   "$HOME/.wine/drive_c/GOG Games"
+  "$HOME"
 )
 ZN_SCUMMVM_CANDIDATES=(scummvm)
 ZN_DOSBOX_CANDIDATES=(dosbox-staging dosbox)

@@ -19,11 +19,30 @@ setup_environment() {
   export ZN_PATH_FILE_DIR="$TMP/path-files"
   mkdir -p "$ZN_PATH_FILE_DIR"
   export ZN_APP_DIR="$TMP/apps"
-  export PATH="$FAKES:/usr/bin:/bin"
+  PATH="$FAKES:$(system_tools)"
+  export PATH
   export FAKE_LOG="$TMP/fake.log"
   export DETECT_LOG="$TMP/detect.log"
   export DIALOG_LOG="$TMP/dialog.log"
   unset ZN_CRT ZN_SPIELPFAD ZN_INI_SET DISPLAY WAYLAND_DISPLAY
+}
+
+# Prints the PATH of the system tools. On Linux that is a folder of links without the runtimes and dialogs,
+# which packages put into /usr/bin; it is made once per run.
+system_tools() {
+  local folder="$BATS_RUN_TMPDIR/system-tools" name
+  if [ "$(uname -s)" = Darwin ]; then
+    printf '/usr/bin:/bin'
+    return
+  fi
+  if [ ! -d "$folder" ]; then
+    mkdir "$folder"
+    ln -sf /bin/* /usr/bin/* "$folder/"
+    for name in scummvm dosbox dosbox-staging flatpak zenity kdialog; do
+      rm -f "${folder:?}/$name"
+    done
+  fi
+  printf '%s' "$folder"
 }
 
 # Creates a fake runtime that logs its arguments to $FAKE_LOG and keeps copies of the

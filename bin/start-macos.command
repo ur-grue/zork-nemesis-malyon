@@ -27,6 +27,7 @@ ZN_SEARCH_ROOTS=(
   "$HOME/Applications"
   "$app_dir"
   "$steam"
+  "$HOME"
 )
 ZN_SCUMMVM_CANDIDATES=(scummvm "$app_dir/ScummVM.app/Contents/MacOS/scummvm")
 ZN_DOSBOX_CANDIDATES=(dosbox "$app_dir/DOSBox Staging.app/Contents/MacOS/dosbox")

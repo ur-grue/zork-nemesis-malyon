@@ -35,6 +35,7 @@ if [ "${TYPE_EARLY:-0}" = 1 ]; then
 fi
 # script on macOS refuses a named pipe as its input, so cat passes the keys on; cat ends with this script,
 # the only writer. Descriptor 3 belongs to bats, which would wait for a left-over process that holds it.
+# shellcheck disable=SC2002 # cat is needed, see above
 if [ "$(uname -s)" = Darwin ]; then
   cat "$work/keyboard" 3>&- 9>&- | script -q /dev/null "${command[@]}" > "$screen" 2>&1 3>&- 9>&- &
 else
