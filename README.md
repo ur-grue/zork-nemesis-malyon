@@ -21,7 +21,7 @@ This is an unofficial fan project. It contains **no game files**. You need your 
 ### macOS
 
 1. Install ScummVM: download it from <https://www.scummvm.org/downloads/>, open the disk image and drag ScummVM into *Applications*. With Homebrew: `brew install scummvm`.
-2. On the [releases page](https://github.com/ur-grue/zork-nemesis-malyon/releases) click **`zork-nemesis-malyon-v1.0.1.zip`** to download it, then double-click the ZIP to unpack it.
+2. On the [releases page](https://github.com/ur-grue/zork-nemesis-malyon/releases) click the newest **`zork-nemesis-malyon-v….zip`** to download it, then double-click the ZIP to unpack it.
 3. Open the unpacked folder, then `bin`, and double-click **`start-macos.command`**. macOS will refuse the first time ("Apple could not verify ..."). Click **Done**, open *System Settings → Privacy & Security*, scroll down, click **Open Anyway** next to `start-macos.command` and confirm. Then double-click the file again. This is expected for files from a ZIP; [details and the safer Terminal route](#macos-says-the-file-cannot-be-opened).
 4. On the first start the launcher looks for the game in the usual GOG and Steam folders. If it finds nothing, a window asks you to pick the game folder. It remembers your choice.
 5. The launcher then asks once: "Download the subtitle patch now?" Press Enter for yes. If you said no and want subtitles later, double-click `subtitles/get-subtitles.command` (macOS refuses it the first time, as in step 3).
@@ -29,7 +29,7 @@ This is an unofficial fan project. It contains **no game files**. You need your 
 ### Windows 10 / 11
 
 1. Install ScummVM: run `winget install ScummVM.ScummVM` in a terminal, or use the installer from <https://www.scummvm.org/downloads/>.
-2. On the [releases page](https://github.com/ur-grue/zork-nemesis-malyon/releases) click **`zork-nemesis-malyon-v1.0.1.zip`** to download it. Right-click the ZIP, choose **Extract All…** and finish the wizard. Do not run anything from inside the ZIP.
+2. On the [releases page](https://github.com/ur-grue/zork-nemesis-malyon/releases) click the newest **`zork-nemesis-malyon-v….zip`** to download it. Right-click the ZIP, choose **Extract All…** and finish the wizard. Do not run anything from inside the ZIP.
 3. Open the extracted folder (twice, if Windows made a folder inside a folder), then `bin`, and double-click **`start-windows.bat`**. If a blue "Windows protected your PC" window appears, click **More info → Run anyway**. [Details](#windows-blocks-the-file).
 4. On the first start the launcher looks for the game in the usual GOG and Steam folders. If it finds nothing, a window asks you to pick the game folder. It remembers your choice.
 5. The launcher then asks once: "Download the subtitle patch now?" Press Enter for yes. If you said no and want subtitles later, double-click `subtitles\get-subtitles.bat` (the blue window may appear again, as in step 3).
@@ -37,7 +37,7 @@ This is an unofficial fan project. It contains **no game files**. You need your 
 ### Linux
 
 1. Install ScummVM: `flatpak install flathub org.scummvm.ScummVM`, or the package of your distribution (`sudo apt install scummvm`, `sudo dnf install scummvm`, `sudo pacman -S scummvm`). The version must be 2026.3.0 or newer, so take the Flatpak on Ubuntu: `apt` has only older versions there (2.8.0 in 24.04, 2026.1.0 in 26.04). If both are installed, the launcher uses the package of your distribution, even an older one. The Snap does not work with this launcher.
-2. On the [releases page](https://github.com/ur-grue/zork-nemesis-malyon/releases) download **`zork-nemesis-malyon-v1.0.1.zip`** and unpack it.
+2. On the [releases page](https://github.com/ur-grue/zork-nemesis-malyon/releases) download the newest **`zork-nemesis-malyon-v….zip`** and unpack it.
 3. Open a terminal in the unpacked folder and run `./bin/start-linux.sh`. If you get "Permission denied", run `chmod +x bin/*.sh dosbox/*.sh subtitles/*.sh` first.
 4. On the first start the launcher looks for the game in the usual GOG and Steam folders. If it finds nothing, a dialog (zenity or kdialog) or a text prompt asks for the game folder. It remembers your choice.
 5. The launcher then asks once: "Download the subtitle patch now?" Press Enter for yes. If you said no and want subtitles later, run `subtitles/get-subtitles.sh`.
