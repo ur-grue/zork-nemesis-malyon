@@ -22,6 +22,7 @@
 ZN_REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly ZN_REPO
 readonly ZN_GAME_ID="znemesis"
+readonly ZN_ENGINE_ID="zvision"
 # DOSBox runs the game by this exact name (dosbox/zork-nemesis.conf, dosbox/mounts.sh).
 readonly ZN_DOSBOX_GAME_EXE="ZORKDOS.EXE"
 readonly ZN_FLATPAK_SCUMMVM="org.scummvm.ScummVM"
@@ -260,7 +261,9 @@ zn_confirm_game_dir() {
     echo "Checking the folder, this can take a few seconds ..." >&2
     output="$(zn_timeboxed "$ZN_DETECT_TIMEOUT_SECONDS" "$ZN_FOUND" --detect "--path=$dir" 2> /dev/null || true)"
     case "$output" in
-      *"$ZN_GAME_ID"*) return 0 ;;
+      # With the engine name: ScummVM also prints the bare id for an unknown variant, which it cannot
+      # start, and repeats the path.
+      *"$ZN_ENGINE_ID:$ZN_GAME_ID"*) return 0 ;;
     esac
     return 1
   fi
@@ -302,7 +305,8 @@ zn_search_game() {
   local root dir found=1
   shopt -s nocaseglob
   for root in "${ZN_SEARCH_ROOTS[@]}"; do
-    for dir in "$root"/*zork*nemesis*; do
+    # innoextract puts the game either into the folder itself or into its subfolder app.
+    for dir in "$root"/*zork*nemesis* "$root"/*zork*nemesis*/app; do
       zn_unsafe_path "$dir" && continue
       if zn_confirm_game_dir "$dir"; then
         ZN_GAME="$dir"
@@ -478,8 +482,17 @@ zn_check_path_chars() {
   done
 }
 
+# A Snap does not count: it cannot read hidden folders such as ~/.local/share, where the runtime copy is.
 zn_scummvm_native() {
-  zn_find "${ZN_SCUMMVM_CANDIDATES[@]}"
+  zn_find "${ZN_SCUMMVM_CANDIDATES[@]}" || return 1
+  ! zn_is_snap "$ZN_FOUND"
+}
+
+zn_is_snap() {
+  case "$1" in
+    /snap/* | /var/lib/snapd/snap/*) return 0 ;;
+  esac
+  return 1
 }
 
 # True if the Flatpak app <id> is installed (ScummVM's if no id is given).
@@ -535,6 +548,9 @@ zn_find_dosbox_staging() {
 # Chooses the runtime: ZN_RUNTIME = scummvm | dosbox.
 zn_choose_runtime() {
   ZN_RUNTIME=""
+  if [ "$ZN_FORCE_DOSBOX" = 0 ] && zn_find "${ZN_SCUMMVM_CANDIDATES[@]}" && zn_is_snap "$ZN_FOUND"; then
+    echo "Note: $ZN_FOUND is a Snap, which cannot read this launcher's files, skipped. Use the Flatpak." >&2
+  fi
   if [ "$ZN_FORCE_DOSBOX" = 0 ] && { zn_scummvm_native || zn_flatpak_available; }; then
     ZN_RUNTIME=scummvm
   elif zn_find_dosbox_staging; then

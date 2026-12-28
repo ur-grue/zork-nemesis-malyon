@@ -153,7 +153,7 @@ function Test-GameDir {
     [Console]::Error.WriteLine('Checking the folder, this can take a few seconds ...')
     # Backslashes before the closing quote are doubled, or 'C:\Zork\' would escape the quote.
     $quoted = $Dir -replace '(\\+)$', '$1$1'
-    return (Get-ProgramOutput $ScummvmExe "--detect `"--path=$quoted`"").Contains($GameId)
+    return (Get-ProgramOutput $ScummvmExe "--detect `"--path=$quoted`"").Contains("zvision:$GameId")
 }
 
 # First DOSBox candidate whose --version names Staging; the classic DOSBox (0.74) rejects this

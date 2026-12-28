@@ -155,6 +155,22 @@ FAKE
   [[ "$output" == *"Game folder: $HOME/Games/zork-nemesis (found automatically)"* ]]
 }
 
+@test "Linux finds the folder that innoextract makes, with the game in it or in app" {
+  make_game "$HOME/zork-nemesis/app"
+  start_linux --dry-run
+  [[ "$output" == *"Game folder: $HOME/zork-nemesis/app (found automatically)"* ]]
+  make_game "$HOME/zork-nemesis"
+  start_linux --dry-run
+  [[ "$output" == *"Game folder: $HOME/zork-nemesis (found automatically)"* ]]
+}
+
+@test "an unknown variant that ScummVM only names is not confirmed" {
+  printf '#!/bin/bash\necho "Matched game IDs for the zvision engine: znemesis"\n' > "$FAKES/scummvm"
+  ZN_GAME_DIR="$GAME" start_linux
+  [ "$status" -eq 3 ]
+  [[ "$output" == *"ScummVM could not confirm the game folder"* ]]
+}
+
 @test "macOS finds a Steam folder" {
   make_game "$HOME/Library/Application Support/Steam/steamapps/common/Zork Nemesis"
   start_macos --dry-run
