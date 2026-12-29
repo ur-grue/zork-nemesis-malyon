@@ -21,6 +21,11 @@ FAKE
   LINUX="$COPY/bin/start-linux.sh"
   EXTRAS="$XDG_DATA_HOME/zork-nemesis/extras"
   DECLINED="$XDG_CONFIG_HOME/zork-nemesis/subtitles-declined"
+  # The picture is chosen already, so that only the question about the subtitles comes.
+  PICTURE="$XDG_CONFIG_HOME/zork-nemesis/picture"
+  mkdir -p "${PICTURE%/*}" "$HOME/Library/Application Support/Zork Nemesis"
+  echo smooth > "$PICTURE"
+  echo smooth > "$HOME/Library/Application Support/Zork Nemesis/picture"
   QUESTION="Download the subtitle patch now? [Y/n]"
 }
 

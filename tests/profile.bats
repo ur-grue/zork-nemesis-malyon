@@ -30,7 +30,7 @@ setup() {
 
 @test "runtime copy: the keys of the template are kept" {
   start_linux
-  for line in fullscreen=true gfx_mode=opengl filtering=false aspect_ratio=true \
+  for line in fullscreen=true gfx_mode=opengl aspect_ratio=true \
     output_rate=44100 subtitles=true widescreen=true highquality=true \
     gameid=znemesis engineid=zvision '[scummvm]' '[znemesis]'; do
     grep -Fx "$line" "$TMP/seen-scummvm.ini"

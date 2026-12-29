@@ -1,7 +1,9 @@
 # Starts Zork Nemesis on Windows: ScummVM, falling back to DOSBox Staging.
-# Usage: start-windows.ps1 [-Crt] [-NoShader] [-Shader NAME] [-Dosbox] [-DryRun] [-Help]   (or double-click start-windows.bat)
+# Usage: start-windows.ps1 [-Picture] [-Window] [-Crt] [-NoShader] [-Shader NAME] [-Dosbox] [-DryRun] [-Help]   (or double-click start-windows.bat)
+#   -Picture  choose the picture again: smooth, soft, pixels or crt (remembered)
+#   -Window   play in a window instead of full screen
 #   -Crt      CRT shader (ScummVM: shader/crt.glslp, DOSBox: crt-auto)
-#   -NoShader no shader for ScummVM (default: shader/catmull-rom.glslp, Catmull-Rom)
+#   -NoShader no shader for ScummVM
 #   -Shader NAME  ScummVM shader preset shader/NAME.glslp (names are listed on a wrong NAME)
 #   -Dosbox   force the DOSBox Staging fallback
 #   -DryRun   show what would start; create, remember and start nothing
@@ -10,11 +12,14 @@
 # Game folder, first match wins: environment variable ZN_GAME_DIR, file game-path.txt in the
 # repo, the folder remembered from an earlier start, automatic search (GOG and Steam), folder dialog.
 #
-# ZN_CRT=1 in the environment acts like -Crt; -NoShader and -Shader win over it.
+# ZN_CRT=1 in the environment acts like -Crt; -NoShader, -Shader and -Picture win over it.
+# ZN_WINDOW=1 acts like -Window.
 # Experiments: ZN_INI_SET="scummvm.vsync=false znemesis.widescreen=false" overrides
 # keys in the runtime copy only (section.key=value, space separated).
 [CmdletBinding(PositionalBinding = $false)]
 param(
+    [switch]$Picture,
+    [switch]$Window,
     [switch]$Crt,
     [switch]$NoShader,
     [switch]$Dosbox,
@@ -36,6 +41,8 @@ $GameExe = 'ZORKDOS.EXE'
 $GameId = 'znemesis'
 $GamePathFile = 'game-path.txt'
 $SubtitlesDeclinedFile = 'subtitles-declined'
+$PictureFile = 'picture'
+$DefaultPicture = 'smooth'
 $DetectTimeoutMilliseconds = 20000
 $VersionTimeoutMilliseconds = 5000
 $MinScummvm = '2026.3.0'
@@ -364,9 +371,18 @@ function Expand-Placeholder {
     return $Line
 }
 
+# Settings of the runtime copy that follow from the picture and from -Window; ZN_INI_SET wins over them.
+function Get-LauncherSetting {
+    $settings = @()
+    if (Test-FilteringNeeded) { $settings += 'filtering=true' }
+    if ($script:WindowOn) { $settings += 'fullscreen=false' }
+    return @($settings | Where-Object { " $env:ZN_INI_SET" -notmatch "\sscummvm\.$($_.Split('=')[0])=" })
+}
+
 function Get-IniOverride {
     param([string]$Section)
     $result = @()
+    if ($Section -eq 'scummvm') { $result += Get-LauncherSetting }
     foreach ($item in ($env:ZN_INI_SET -split '\s+')) {
         if ($item.StartsWith("$Section.") -and $item.Contains('=')) { $result += $item.Substring($Section.Length + 1) }
     }
@@ -401,7 +417,8 @@ function Write-DosboxConf {
     if (-not (Test-Path -LiteralPath $template)) { Exit-WithError $ExitTemplate @("Template missing: $template") }
     if (-not (Test-GameExe $Game)) { Exit-WithError $ExitGameDir @("$GameExe is missing in: $Game") }
     $lines = foreach ($line in [System.IO.File]::ReadAllLines($template)) {
-        if ($WithCrt -and $line -eq "shader = $DosboxShader") { "shader = $DosboxCrtShader" } else { $line }
+        if ($WithCrt -and $line -eq "shader = $DosboxShader") { "shader = $DosboxCrtShader" }
+        elseif ($script:WindowOn -and $line -eq 'fullscreen = on') { 'fullscreen = off' } else { $line }
     }
     $conf = Join-Path $Dir 'zork-nemesis.conf'
     [System.IO.File]::WriteAllText($conf, (($lines -join "`n") + "`n"), $Utf8NoBom)
@@ -416,12 +433,68 @@ function Test-GameExe {
     return [bool](Test-Path -LiteralPath (Join-Path $Game $GameExe))
 }
 
-# Preset file for ScummVM: -Shader NAME, else CRT on request, else Catmull-Rom; empty = none.
+# Preset file for ScummVM from the switches, else from the picture; empty = none.
 function Get-ShaderPreset {
     if ($ShaderName) { return "$ShaderName.glslp" }
-    if ($script:CrtOn) { return 'crt.glslp' }
-    if (-not $NoShader) { return 'catmull-rom.glslp' }
+    if ($script:CrtOn -or $script:PictureName -eq 'crt') { return 'crt.glslp' }
+    if ($script:PictureName -eq 'smooth') { return 'catmull-rom.glslp' }
     return ''
+}
+
+# True if ScummVM has to filter the game picture. ScummVM ignores filter_linear0 of a preset and takes
+# its own setting for the first pass; without it Catmull-Rom shows blocks. "Soft" is that filter alone.
+function Test-FilteringNeeded {
+    if ($script:PictureName -eq 'soft') { return $true }
+    $preset = Get-ShaderPreset
+    if (-not $preset) { return $false }
+    $text = [System.IO.File]::ReadAllText((Join-Path (Join-Path $Repo 'shader') $preset))
+    return $text -match '(?m)^filter_linear0 *= *"?true'
+}
+
+# Sets PictureName: empty if a switch or ZN_CRT decides, else the remembered picture, else the default.
+function Read-Picture {
+    param([string]$ConfigDir)
+    $script:PictureName = ''
+    $script:PictureIsChosen = $true
+    if ($ShaderName -or $script:CrtOn -or $NoShader) { return }
+    $value = Get-FirstValue (Join-Path $ConfigDir $PictureFile)
+    if (@('smooth', 'soft', 'pixels', 'crt') -ccontains $value) { $script:PictureName = $value; return }
+    $script:PictureName = $DefaultPicture
+    $script:PictureIsChosen = $false
+}
+
+# Asks which picture to use and remembers the answer. Asks only on a terminal, once or on -Picture.
+function Invoke-PictureOffer {
+    param([string]$ConfigDir)
+    if (-not $script:PictureName -or ($script:PictureIsChosen -and -not $Picture)) { return }
+    if ([Console]::IsInputRedirected -or [Console]::IsErrorRedirected) {
+        if ($Picture) { [Console]::Error.WriteLine("Note: -Picture can only ask in a terminal. Picture: $($script:PictureName)") }
+        return
+    }
+    while ([Console]::KeyAvailable) { [Console]::ReadKey($true) | Out-Null }
+    foreach ($line in 'The game was drawn at 512x320. How should it look on your screen?',
+        '  1  Smooth: rounded edges, keeps detail (recommended)',
+        '  2  Soft: a little blurry, hides the pixels best',
+        '  3  Pixels: every original pixel crisp and square',
+        '  4  CRT: like an old monitor, with scanlines') { [Console]::Error.WriteLine($line) }
+    [Console]::Error.Write('Your choice [1-4, Enter = 1] ')
+    $answer = [Console]::In.ReadLine()
+    if ($null -eq $answer) { return }
+    $choice = switch -Regex ($answer.Trim()) {
+        '^(1|smooth)?$' { 'smooth' }
+        '^(2|soft)$' { 'soft' }
+        '^(3|pixels)$' { 'pixels' }
+        '^(4|crt)$' { 'crt' }
+    }
+    if (-not $choice) {
+        [Console]::Error.WriteLine("That was not 1, 2, 3 or 4. This start uses: $($script:PictureName)")
+        return
+    }
+    $script:PictureName = $choice
+    New-Item -ItemType Directory -Force -Path $ConfigDir | Out-Null
+    $file = Join-Path $ConfigDir $PictureFile
+    [System.IO.File]::WriteAllText($file, "$choice`n", $Utf8NoBom)
+    [Console]::Error.WriteLine("Remembered. To choose again, start with -Picture or delete $file")
 }
 
 function Get-ShaderList {
@@ -567,8 +640,12 @@ if ($Shader) {
         Exit-WithError $ExitUsage @("Unknown shader preset: $ShaderName", (Get-ShaderList))
     }
 }
-# ZN_CRT=1 from the environment acts like -Crt, but a typed -NoShader or -Shader wins.
-$script:CrtOn = $Crt -or ($env:ZN_CRT -eq '1' -and -not $NoShader -and -not $Shader)
+if ($Picture -and ($Crt -or $NoShader -or $Shader)) {
+    Exit-WithError $ExitUsage @('-Picture cannot be combined with -Crt, -NoShader or -Shader.')
+}
+$script:WindowOn = $Window -or $env:ZN_WINDOW -eq '1'
+# ZN_CRT=1 from the environment acts like -Crt, but a typed -NoShader, -Shader or -Picture wins.
+$script:CrtOn = $Crt -or ($env:ZN_CRT -eq '1' -and -not $Picture -and -not $NoShader -and -not $Shader)
 
 $userHome = if ($env:USERPROFILE) { $env:USERPROFILE } else { $HOME }
 $local = if ($env:LOCALAPPDATA) { $env:LOCALAPPDATA } else { Join-Path $userHome 'AppData/Local' }
@@ -594,6 +671,7 @@ if (-not $scummvm -and -not $dosboxExe) {
         '  winget install ScummVM.ScummVM',
         '  Fallback: winget install DOSBoxStaging.DOSBoxStaging')
 }
+Read-Picture $configDir
 $script:RememberedIsStale = $false
 $game, $source = Get-GameDir $configDir $scummvm
 foreach ($path in @($game, $saves, $viewDir, $runtimeDir)) { Assert-SafePath $path }
@@ -611,6 +689,8 @@ if ($DryRun) {
     Write-Output "CRT: $([int][bool]$script:CrtOn)"
     $planShader = if ($scummvm) { Get-ShaderPreset } elseif ($script:CrtOn) { $DosboxCrtShader } else { $DosboxShader }
     Write-Output "Shader: $planShader"
+    if ($scummvm -and $script:PictureName) { Write-Output "Picture: $($script:PictureName)" }
+    Write-Output "Window: $([int][bool]$script:WindowOn)"
     exit 0
 }
 
@@ -619,6 +699,7 @@ foreach ($dir in @($saves, $extras, $runtimeDir)) { New-Item -ItemType Directory
 
 if ($scummvm) {
     Invoke-SubtitleOffer -ExtrasDir $extras -ConfigDir $configDir
+    Invoke-PictureOffer $configDir
     $ini = Join-Path $runtimeDir 'scummvm.ini'
     $scummvmPath = $game
     if (Test-Path -LiteralPath (Join-Path $extras 'subpatch.zfs')) {

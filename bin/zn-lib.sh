@@ -8,7 +8,7 @@
 #   ZN_EXTRAS_DIR      folder for subpatch.zfs (subtitles)
 #   ZN_VIEW_DIR        per-start folder of links to the game folder plus the patch (ScummVM path)
 #   ZN_RUNTIME_DIR     per-start generated config copies
-#   ZN_CONFIG_DIR      remembered user choices (game folder, no to the subtitle patch)
+#   ZN_CONFIG_DIR      remembered user choices (game folder, no to the subtitle patch, picture)
 #   ZN_SUBTITLES_LATER how to fetch the subtitle patch after a no ("double-click ...")
 #   ZN_SEARCH_ROOTS    array: folders searched for the game
 #   ZN_SCUMMVM_CANDIDATES, ZN_DOSBOX_CANDIDATES   arrays: command names or absolute paths
@@ -34,6 +34,8 @@ readonly ZN_DOSBOX_SHADER="sharp"
 readonly ZN_DOSBOX_CRT_SHADER="crt-auto"
 readonly ZN_GAME_PATH_FILE="game-path.txt"
 readonly ZN_SUBTITLES_DECLINED_FILE="subtitles-declined"
+readonly ZN_PICTURE_FILE="picture"
+readonly ZN_DEFAULT_PICTURE="smooth"
 readonly ZN_DETECT_TIMEOUT_SECONDS=20
 readonly ZN_KILL_GRACE_SECONDS=2
 readonly ZN_CHOICE_ATTEMPTS=3
@@ -53,8 +55,10 @@ zn_usage() {
   cat <<'TEXT'
 Start Zork Nemesis (ScummVM, falling back to DOSBox Staging).
 
+  --picture   choose the picture again: smooth, soft, pixels or crt (remembered)
+  --window    play in a window instead of full screen
   --crt       CRT shader (ScummVM: shader/crt.glslp, DOSBox: crt-auto)
-  --no-shader no shader for ScummVM (default: shader/catmull-rom.glslp, Catmull-Rom)
+  --no-shader no shader for ScummVM
   --shader NAME  ScummVM shader preset shader/NAME.glslp (names are listed on a wrong NAME)
   --dosbox    force the DOSBox Staging fallback
   --dry-run   show what would start; create, remember and start nothing
@@ -75,6 +79,8 @@ zn_parse_args() {
   ZN_SHADER_NAME=""
   ZN_FORCE_DOSBOX=0
   ZN_DRY_RUN=0
+  ZN_ASK_PICTURE=0
+  ZN_WINDOW_ON=0
   local arg crt_flag=0
   while [ "$#" -gt 0 ]; do
     arg="$1"
@@ -91,6 +97,8 @@ zn_parse_args() {
         ZN_SHADER_NAME="${arg#--shader=}"
         [ -n "$ZN_SHADER_NAME" ] || zn_die "$ZN_EXIT_USAGE" "--shader needs a preset name." "$(zn_shader_list)"
         ;;
+      --picture) ZN_ASK_PICTURE=1 ;;
+      --window) ZN_WINDOW_ON=1 ;;
       --dosbox) ZN_FORCE_DOSBOX=1 ;;
       --dry-run) ZN_DRY_RUN=1 ;;
       --help | -h)
@@ -112,8 +120,14 @@ zn_parse_args() {
     fi
     zn_check_shader_name "$ZN_SHADER_NAME"
   fi
-  # ZN_CRT=1 from the environment acts like --crt, but a typed --no-shader or --shader wins.
-  if [ "${ZN_CRT:-0}" = 1 ] && [ "$ZN_NO_SHADER" = 0 ] && [ -z "$ZN_SHADER_NAME" ]; then
+  if [ "$ZN_ASK_PICTURE" = 1 ] && { [ "$crt_flag" = 1 ] || [ "$ZN_NO_SHADER" = 1 ] || [ -n "$ZN_SHADER_NAME" ]; }; then
+    zn_die "$ZN_EXIT_USAGE" "--picture cannot be combined with --crt, --no-shader or --shader."
+  fi
+  if [ "${ZN_WINDOW:-0}" = 1 ]; then
+    ZN_WINDOW_ON=1
+  fi
+  # ZN_CRT=1 from the environment acts like --crt, but a typed --no-shader, --shader or --picture wins.
+  if [ "${ZN_CRT:-0}" = 1 ] && [ "$ZN_ASK_PICTURE" = 0 ] && [ "$ZN_NO_SHADER" = 0 ] && [ -z "$ZN_SHADER_NAME" ]; then
     ZN_CRT_ON=1
   fi
 }
@@ -620,12 +634,33 @@ zn_fill_line() {
   printf '%s\n' "$line"
 }
 
+# Prints <key=value> for the section scummvm, unless ZN_INI_SET sets the same key: that one wins.
+zn_launcher_setting() {
+  case " ${ZN_INI_SET:-}" in
+    *[[:space:]]"scummvm.${1%%=*}="*) ;;
+    *) printf '%s\n' "$1" ;;
+  esac
+}
+
+# Settings of the runtime copy that follow from the picture and from --window.
+zn_launcher_settings() {
+  if zn_needs_filtering; then
+    zn_launcher_setting filtering=true
+  fi
+  if [ "$ZN_WINDOW_ON" = 1 ]; then
+    zn_launcher_setting fullscreen=false
+  fi
+}
+
 # Overrides for one-key experiments: ZN_INI_SET="section.key=value ..." (space separated,
 # e.g. "scummvm.vsync=false znemesis.widescreen=false"). Applied to the runtime copy only.
 # Prints the override lines of a section (key=value, one per line). The body is a subshell, so that
 # set -f (a * in a value is no file pattern) ends with it.
 zn_overrides_for() (
   set -f
+  if [ "$1" = scummvm ]; then
+    zn_launcher_settings
+  fi
   for item in ${ZN_INI_SET:-}; do
     case "$item" in
       "$1".*=*) printf '%s\n' "${item#"$1".}" ;;
@@ -675,6 +710,9 @@ zn_write_dosbox_conf() {
     if [ "$ZN_CRT_ON" = 1 ] && [ "$line" = "shader = $ZN_DOSBOX_SHADER" ]; then
       line="shader = $ZN_DOSBOX_CRT_SHADER"
     fi
+    if [ "$ZN_WINDOW_ON" = 1 ] && [ "$line" = "fullscreen = on" ]; then
+      line="fullscreen = off"
+    fi
     printf '%s\n' "$line" >> "$target"
   done < "$template"
   "$ZN_REPO/dosbox/mounts.sh" "$ZN_GAME" "$ZN_SAVE_DIR" "$ZN_RUNTIME_DIR/mounts.conf"
@@ -712,16 +750,79 @@ zn_subtitle_hint() {
   fi
 }
 
-# Preset file for ScummVM: --shader NAME, else CRT on request, else Catmull-Rom (smooth and sharp for
-# pre-rendered art; plain nearest-neighbour scaling would give uneven pixel widths); empty = none.
+# Sets ZN_PICTURE: empty if a switch or ZN_CRT decides, else the remembered picture, else the default.
+zn_read_picture() {
+  ZN_PICTURE=""
+  ZN_PICTURE_IS_CHOSEN=1
+  if [ -n "$ZN_SHADER_NAME" ] || [ "$ZN_CRT_ON" = 1 ] || [ "$ZN_NO_SHADER" = 1 ]; then
+    return 0
+  fi
+  ZN_PICTURE="$(zn_first_value "$ZN_CONFIG_DIR/$ZN_PICTURE_FILE")"
+  case "$ZN_PICTURE" in
+    smooth | soft | pixels | crt) ;;
+    *) ZN_PICTURE="" ;;
+  esac
+  if [ -z "$ZN_PICTURE" ]; then
+    ZN_PICTURE="$ZN_DEFAULT_PICTURE"
+    ZN_PICTURE_IS_CHOSEN=0
+  fi
+}
+
+# Asks which picture to use and remembers the answer. Asks only on a terminal, once or on --picture.
+zn_offer_picture() {
+  local answer="" choice=""
+  if [ -z "$ZN_PICTURE" ] || { [ "$ZN_PICTURE_IS_CHOSEN" = 1 ] && [ "$ZN_ASK_PICTURE" = 0 ]; }; then
+    return 0
+  fi
+  if [ ! -t 0 ] || [ ! -t 2 ]; then
+    [ "$ZN_ASK_PICTURE" = 0 ] || echo "Note: --picture can only ask in a terminal. Picture: $ZN_PICTURE" >&2
+    return 0
+  fi
+  while IFS= read -r -t 1 _; do :; done
+  cat >&2 <<'TEXT'
+The game was drawn at 512x320. How should it look on your screen?
+  1  Smooth: rounded edges, keeps detail (recommended)
+  2  Soft: a little blurry, hides the pixels best
+  3  Pixels: every original pixel crisp and square
+  4  CRT: like an old monitor, with scanlines
+TEXT
+  printf 'Your choice [1-4, Enter = 1] ' >&2
+  IFS= read -r answer || return 0
+  case "$(zn_lower "$answer")" in
+    '' | 1 | smooth) choice=smooth ;;
+    2 | soft) choice=soft ;;
+    3 | pixels) choice=pixels ;;
+    4 | crt) choice=crt ;;
+    *)
+      echo "That was not 1, 2, 3 or 4. This start uses: $ZN_PICTURE" >&2
+      return 0
+      ;;
+  esac
+  ZN_PICTURE="$choice"
+  mkdir -p "$ZN_CONFIG_DIR"
+  printf '%s\n' "$choice" > "$ZN_CONFIG_DIR/$ZN_PICTURE_FILE"
+  echo "Remembered. To choose again, start with --picture or delete $ZN_CONFIG_DIR/$ZN_PICTURE_FILE" >&2
+}
+
+# Preset file for ScummVM from the switches, else from the picture; empty = none.
 zn_scummvm_shader() {
   if [ -n "$ZN_SHADER_NAME" ]; then
     printf '%s.glslp' "$ZN_SHADER_NAME"
-  elif [ "$ZN_CRT_ON" = 1 ]; then
+  elif [ "$ZN_CRT_ON" = 1 ] || [ "$ZN_PICTURE" = crt ]; then
     printf 'crt.glslp'
-  elif [ "$ZN_NO_SHADER" = 0 ]; then
+  elif [ "$ZN_PICTURE" = smooth ]; then
     printf 'catmull-rom.glslp'
   fi
+}
+
+# True if ScummVM has to filter the game picture. ScummVM ignores filter_linear0 of a preset and takes
+# its own setting for the first pass; without it Catmull-Rom shows blocks. "Soft" is that filter alone.
+zn_needs_filtering() {
+  local preset
+  [ "$ZN_RUNTIME" = scummvm ] || return 1
+  [ "$ZN_PICTURE" != soft ] || return 0
+  preset="$(zn_scummvm_shader)"
+  [ -n "$preset" ] && grep -Eq '^filter_linear0 *= *"?true' "$ZN_REPO/shader/$preset"
 }
 
 # True if ScummVM gets the view folder: the subtitle patch is in the extras folder.
@@ -786,6 +887,7 @@ zn_prepare_view() {
 
 zn_start_scummvm() {
   zn_offer_subtitles
+  zn_offer_picture
   zn_prepare_view
   zn_write_scummvm_ini
   zn_subtitle_hint
@@ -825,7 +927,9 @@ zn_show_plan() {
     printf 'Shader: %s\n' "$(zn_dosbox_shader)"
   else
     printf 'Shader: %s\n' "$(zn_scummvm_shader)"
+    [ -z "$ZN_PICTURE" ] || printf 'Picture: %s\n' "$ZN_PICTURE"
   fi
+  printf 'Window: %s\n' "$ZN_WINDOW_ON"
 }
 
 # Shader name DOSBox gets from the conf: crt-auto on request, else sharp.
@@ -855,6 +959,7 @@ zn_main() {
   zn_parse_args "$@"
   # Before the folder: without a runtime nobody has to pick one first.
   zn_choose_runtime
+  zn_read_picture
   zn_resolve_game_dir
   zn_check_path_chars
   zn_check_write_targets

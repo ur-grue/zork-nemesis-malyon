@@ -893,6 +893,48 @@ Describe 'start-windows.ps1' {
         }
     }
 
+    Context 'Picture and window' {
+        BeforeEach {
+            New-Fake 'scummvm'
+            $script:Seen = Join-Path $script:Tmp 'seen-scummvm.ini'
+            $script:Remembered = Join-Path (Join-Path $script:Roaming 'Zork Nemesis') 'picture'
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $script:Remembered) | Out-Null
+        }
+        AfterEach { $env:ZN_WINDOW = $env:ZN_INI_SET = $null }
+
+        It 'filters the default picture and starts full screen' {
+            Invoke-Start
+            $script:Code | Should -Be 0
+            Get-Content -LiteralPath $script:Seen | Should -Contain 'filtering=true'
+            Get-Content -LiteralPath $script:Seen | Should -Contain 'fullscreen=true'
+        }
+
+        It 'uses the remembered picture <Name>' -TestCases @(
+            @{ Name = 'soft'; Filter = 'true' }, @{ Name = 'pixels'; Filter = 'false' }, @{ Name = 'crt'; Filter = 'false' }) {
+            param($Name, $Filter)
+            Set-Content -LiteralPath $script:Remembered -Value $Name
+            Invoke-Start
+            @(Get-Content -LiteralPath $script:Seen | Where-Object { $_ -like 'filtering=*' }) | Should -Be "filtering=$Filter"
+            (Get-Content -Raw -LiteralPath $script:Log).Contains('crt.glslp') | Should -Be ($Name -eq 'crt')
+        }
+
+        It 'starts in a window with -Window and with ZN_WINDOW=1, and ZN_INI_SET wins' {
+            Invoke-Start @('-Window')
+            Get-Content -LiteralPath $script:Seen | Should -Contain 'fullscreen=false'
+            $env:ZN_WINDOW = '1'
+            Invoke-Start
+            Get-Content -LiteralPath $script:Seen | Should -Contain 'fullscreen=false'
+            $env:ZN_INI_SET = 'scummvm.fullscreen=true'
+            Invoke-Start
+            @(Get-Content -LiteralPath $script:Seen | Where-Object { $_ -like 'fullscreen=*' }) | Should -Be 'fullscreen=true'
+        }
+
+        It 'refuses -Picture together with -Crt' {
+            Invoke-Start @('-Picture', '-Crt')
+            $script:Code | Should -Be 2
+        }
+    }
+
     # The launcher runs from a copy of the repo whose download script is a fake (no network), on a
     # terminal made by script.
     Context 'Subtitle offer' {
@@ -913,6 +955,10 @@ Describe 'start-windows.ps1' {
                 'exit 0')
             $script:Declined = Join-Path (Join-Path $script:Roaming 'Zork Nemesis') 'subtitles-declined'
             $script:Question = 'Download the subtitle patch now?'
+            # The picture is chosen already, so that only the question about the subtitles comes.
+            $script:Picture = Join-Path (Join-Path $script:Roaming 'Zork Nemesis') 'picture'
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $script:Picture) | Out-Null
+            Set-Content -LiteralPath $script:Picture -Value 'smooth'
 
             # Types <Answer> at the question; on-terminal.bash also stops a launcher that waits for ever (code 124).
             function Invoke-OnTerminal {
@@ -925,7 +971,7 @@ Describe 'start-windows.ps1' {
             }
         }
 
-        AfterEach { $env:FETCH_FAILS = $env:TYPE_ANSWER = $env:TYPE_EARLY = $env:STDERR_FILE = $null }
+        AfterEach { $env:FETCH_FAILS = $env:TYPE_ANSWER = $env:TYPE_SECOND = $env:TYPE_EARLY = $env:STDERR_FILE = $null }
 
         It 'Enter downloads the patch into the extras folder, and this start already uses it' {
             $before = Get-FolderState $script:Game
@@ -975,6 +1021,38 @@ Describe 'start-windows.ps1' {
             $script:Output | Should -Not -BeLike "*$($script:Question)*"
             $script:FetchLog | Should -Not -Exist
             $script:Declined | Should -Not -Exist
+        }
+
+        It 'asks for the picture after the subtitles, remembers it and does not ask again' {
+            Remove-Item -LiteralPath $script:Picture
+            $env:TYPE_SECOND = '2'
+            Invoke-OnTerminal 'n'
+            $script:Code | Should -Be 0
+            $script:Output | Should -BeLike '*How should it look on your screen*'
+            Get-Content -LiteralPath $script:Picture | Should -Be 'soft'
+            Get-Content -LiteralPath (Join-Path $script:Tmp 'seen-scummvm.ini') | Should -Contain 'filtering=true'
+            Get-Content -Raw -LiteralPath $script:Log | Should -Not -BeLike '*--shader*'
+            Invoke-OnTerminal ''
+            $script:Output | Should -Not -BeLike '*How should it look*'
+        }
+
+        It '-Picture asks again and wins over ZN_CRT' {
+            Set-Content -LiteralPath $script:Declined -Value ''
+            $env:ZN_CRT = '1'
+            Invoke-OnTerminal '3' @('-Picture')
+            $env:ZN_CRT = $null
+            Get-Content -LiteralPath $script:Picture | Should -Be 'pixels'
+            Get-Content -LiteralPath (Join-Path $script:Tmp 'seen-scummvm.ini') | Should -Contain 'filtering=false'
+            Get-Content -Raw -LiteralPath $script:Log | Should -Not -BeLike '*--shader*'
+        }
+
+        It 'does not remember an unclear answer about the picture' {
+            Set-Content -LiteralPath $script:Declined -Value ''
+            Remove-Item -LiteralPath $script:Picture
+            Invoke-OnTerminal '7'
+            $script:Code | Should -Be 0
+            $script:Picture | Should -Not -Exist
+            Get-Content -Raw -LiteralPath $script:Log | Should -BeLike '*catmull-rom.glslp*'
         }
 
         It 'does not take an Enter pressed before the question for an answer' {

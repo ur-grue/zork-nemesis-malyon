@@ -4,12 +4,13 @@
 # limit, so that a question nobody answers fails a test instead of blocking the whole run.
 # Usage: bash on-terminal.bash <command>...
 #   TYPE_ANSWER   the line to type at the question (default: only Enter)
+#   TYPE_SECOND   the line to type at a second question (default: only Enter)
 #   TYPE_EARLY    1 = also press Enter before the command starts
 #   STDERR_FILE   send the standard error of the command to this file, not to the terminal
 #   TERMINAL_LIMIT_SECONDS   time limit (default 60)
 set -uo pipefail
 
-readonly QUESTIONS='\[Y/n\]|Press Enter'
+readonly QUESTIONS='\[Y/n\]|\[1-4, Enter = 1\]|Press Enter'
 readonly EXIT_TIMEOUT=124
 limit="${TERMINAL_LIMIT_SECONDS:-60}"
 
@@ -45,9 +46,13 @@ terminal=$!
 
 typed=0
 while kill -0 "$terminal" 2> /dev/null; do
-  if [ "$typed" = 0 ] && grep -qE "$QUESTIONS" "${shown[@]}"; then
-    printf '%s\n' "${TYPE_ANSWER:-}" >&9
-    typed=1
+  if [ "$(cat "${shown[@]}" | grep -oE "$QUESTIONS" | wc -l)" -gt "$typed" ]; then
+    if [ "$typed" = 0 ]; then
+      printf '%s\n' "${TYPE_ANSWER:-}" >&9
+    else
+      printf '%s\n' "${TYPE_SECOND:-}" >&9
+    fi
+    typed=$((typed + 1))
   fi
   if [ "$SECONDS" -ge "$limit" ]; then
     kill "$terminal"

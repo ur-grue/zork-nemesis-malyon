@@ -1,7 +1,10 @@
 # Changelog
 
-## 1.0.1 (2026-12-28)
+## 1.0.1 (2026-12-30)
 
+- **You choose the picture.** On the first start the launcher asks once: smooth, soft, crisp pixels or an old CRT monitor. `--picture` (`-Picture` on Windows) asks again.
+- **The smooth picture is really smooth now.** ScummVM did not filter the game picture before the shader, so the default looked blocky.
+- **Play in a window** with `--window` (`-Window`), or always with the environment variable `ZN_WINDOW=1`.
 - **The launcher finds the folder that innoextract makes.** On macOS and Linux it now also looks in your home folder, and in the subfolder `app`.
 - **Unknown game versions are refused right away.** ScummVM names the game even for a version it cannot start. The launcher used to accept that folder, and ScummVM then failed.
 - **A Snap of ScummVM is skipped** with a note, because it cannot read the launcher's files.
