@@ -181,6 +181,10 @@ The folder from `ZN_GAME_DIR`, `game-path.txt` or the dialog is wrong: it does n
 
 "ScummVM could not confirm the game folder" means that `ZORKDOS.EXE` is there, but ScummVM did not recognise the game or did not answer within 20 seconds. Start ScummVM once on its own (macOS may ask whether to open it), quit it and try again.
 
+### macOS: "some game files are only in iCloud"
+
+macOS can move files in *Documents*, *Desktop* and iCloud Drive to iCloud and load them again when needed. That is too slow for the game: it stops at a video, or the launcher does not recognise the folder. In Finder, right-click the game folder, choose **Keep Downloaded** and wait until it is done. Or move the folder somewhere else, for example to `Games` in your home folder.
+
 ### The launcher does not find my Steam game
 
 The launcher does not search Steam libraries on other drives. Choose the folder in the dialog once; the launcher remembers it.

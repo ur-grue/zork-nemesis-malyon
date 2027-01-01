@@ -266,11 +266,25 @@ zn_holds_game() {
   zn_has_game_exe "$1"
 }
 
+# macOS can keep files of Documents, Desktop and iCloud Drive in iCloud only. The game stops at the first
+# file that is not there in time, and --detect runs out of time. Says so once; ls -O shows the flag.
+zn_cloud_hint() {
+  [ "$ZN_PLATFORM" = macos ] && [ "${ZN_CLOUD_HINT_SHOWN:-0}" = 0 ] || return 0
+  case "$(ls -lRO "$1" 2> /dev/null || true)" in
+    *[[:space:],]dataless[[:space:],]*) ;;
+    *) return 0 ;;
+  esac
+  ZN_CLOUD_HINT_SHOWN=1
+  echo "Note: some game files are only in iCloud, so the game may stop or not be recognised: $1" >&2
+  echo "  In Finder, right-click this folder, choose Keep Downloaded, wait until it is done and start again." >&2
+}
+
 # Confirms a folder as the Zork Nemesis data. Native ScummVM also runs --detect; the cheap test comes
 # first because --detect scans a wrong folder (a home folder, say) for minutes.
 zn_confirm_game_dir() {
   local dir="$1" output
   zn_holds_game "$dir" || return 1
+  zn_cloud_hint "$dir"
   if ! zn_dosbox_expected && zn_scummvm_native; then
     echo "Checking the folder, this can take a few seconds ..." >&2
     output="$(zn_timeboxed "$ZN_DETECT_TIMEOUT_SECONDS" "$ZN_FOUND" --detect "--path=$dir" 2> /dev/null || true)"
@@ -288,6 +302,8 @@ zn_confirm_game_dir() {
 zn_not_a_game_dir() {
   if ! zn_dosbox_expected && zn_has_game_exe "$1"; then
     echo "ScummVM could not confirm the game folder: $1" >&2
+    # The iCloud note above already names the cause.
+    [ "${ZN_CLOUD_HINT_SHOWN:-0}" = 0 ] || return 0
     echo "It did not recognise the game or did not answer in time. Start ScummVM once on its own, then try again." >&2
     return 0
   fi
@@ -428,6 +444,7 @@ zn_resolve_game_dir() {
   if [ -n "$value" ] && zn_holds_game "$value"; then
     ZN_GAME="$(zn_absolute_dir "$value")"
     ZN_GAME_SOURCE="remembered"
+    zn_cloud_hint "$ZN_GAME"
     return 0
   fi
   if [ -n "$value" ]; then
