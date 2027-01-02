@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.1 (2026-12-30)
+## 1.0.1 (2027-01-02)
 
 - **You choose the picture.** On the first start the launcher asks once: smooth, soft, crisp pixels or an old CRT monitor. `--picture` (`-Picture` on Windows) asks again.
 - **The smooth picture is really smooth now.** ScummVM did not filter the game picture before the shader, so the default looked blocky.
