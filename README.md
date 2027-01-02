@@ -24,7 +24,7 @@ This is an unofficial fan project. It contains **no game files**. You need your 
 2. On the [releases page](https://github.com/ur-grue/zork-nemesis-malyon/releases) click the newest **`zork-nemesis-malyon-v….zip`** to download it, then double-click the ZIP to unpack it.
 3. Open the unpacked folder, then `bin`, and double-click **`start-macos.command`**. macOS will refuse the first time ("Apple could not verify ..."). Click **Done**, open *System Settings → Privacy & Security*, scroll down, click **Open Anyway** next to `start-macos.command` and confirm. Then double-click the file again. This is expected for files from a ZIP; [details and the safer Terminal route](#macos-says-the-file-cannot-be-opened).
 4. On the first start the launcher looks for the game in the usual GOG and Steam folders. If it finds nothing, a window asks you to pick the game folder. It remembers your choice.
-5. The launcher then asks once: "Download the subtitle patch now?" Press Enter for yes. If you said no and want subtitles later, double-click `subtitles/get-subtitles.command` (macOS refuses it the first time, as in step 3).
+5. The launcher then asks once: "Download the subtitle patch now?" Press Enter for yes. If you said no and want subtitles later, double-click `subtitles/get-subtitles.command` (macOS refuses it the first time, as in step 3). It also asks once how the [picture](#choose-your-picture) should look; Enter takes the smooth one.
 
 ### Windows 10 / 11
 
@@ -32,7 +32,7 @@ This is an unofficial fan project. It contains **no game files**. You need your 
 2. On the [releases page](https://github.com/ur-grue/zork-nemesis-malyon/releases) click the newest **`zork-nemesis-malyon-v….zip`** to download it. Right-click the ZIP, choose **Extract All…** and finish the wizard. Do not run anything from inside the ZIP.
 3. Open the extracted folder (twice, if Windows made a folder inside a folder), then `bin`, and double-click **`start-windows.bat`**. If a blue "Windows protected your PC" window appears, click **More info → Run anyway**. [Details](#windows-blocks-the-file).
 4. On the first start the launcher looks for the game in the usual GOG and Steam folders. If it finds nothing, a window asks you to pick the game folder. It remembers your choice.
-5. The launcher then asks once: "Download the subtitle patch now?" Press Enter for yes. If you said no and want subtitles later, double-click `subtitles\get-subtitles.bat` (the blue window may appear again, as in step 3).
+5. The launcher then asks once: "Download the subtitle patch now?" Press Enter for yes. If you said no and want subtitles later, double-click `subtitles\get-subtitles.bat` (the blue window may appear again, as in step 3). It also asks once how the [picture](#choose-your-picture) should look; Enter takes the smooth one.
 
 ### Linux
 
@@ -40,7 +40,7 @@ This is an unofficial fan project. It contains **no game files**. You need your 
 2. On the [releases page](https://github.com/ur-grue/zork-nemesis-malyon/releases) download the newest **`zork-nemesis-malyon-v….zip`** and unpack it.
 3. Open a terminal in the unpacked folder and run `./bin/start-linux.sh`. If you get "Permission denied", run `chmod +x bin/*.sh dosbox/*.sh subtitles/*.sh` first.
 4. On the first start the launcher looks for the game in the usual GOG and Steam folders. If it finds nothing, a dialog (zenity or kdialog) or a text prompt asks for the game folder. It remembers your choice.
-5. The launcher then asks once: "Download the subtitle patch now?" Press Enter for yes. If you said no and want subtitles later, run `subtitles/get-subtitles.sh`.
+5. The launcher then asks once: "Download the subtitle patch now?" Press Enter for yes. If you said no and want subtitles later, run `subtitles/get-subtitles.sh`. It also asks once how the [picture](#choose-your-picture) should look; Enter takes the smooth one.
 
 ## Switches
 
@@ -50,29 +50,44 @@ Add a switch after the launcher name. On Windows, use the PowerShell names and p
 
 Switches need a terminal. macOS: open *Terminal*, drag `start-macos.command` into the window, type a space and the switch (`--crt`), press Enter. Windows: open a terminal in the `bin` folder and type `.\start-windows.bat -Crt`.
 
-For a permanent CRT look, set the environment variable `ZN_CRT=1`. Windows: run `setx ZN_CRT 1` once in a terminal. macOS: add the line `export ZN_CRT=1` to the file `.zprofile` in your home folder; the window that a double-click opens reads it. Linux: add the same line to the `.profile` in your home folder and log in again.
+To play in a window every time, set the environment variable `ZN_WINDOW=1`. Windows: run `setx ZN_WINDOW 1` once in a terminal. macOS: add the line `export ZN_WINDOW=1` to the file `.zprofile` in your home folder; the window that a double-click opens reads it. Linux: add the same line to the `.profile` in your home folder and log in again. `ZN_CRT=1` does the same for the CRT look, in ScummVM and in DOSBox.
 
 | macOS / Linux | Windows | Effect |
 |---|---|---|
-| `--crt` | `-Crt` | CRT look with scanlines (ScummVM: `shader/crt.glslp`, DOSBox: `crt-auto`). Also on with the environment variable `ZN_CRT=1`; then `--no-shader` and `--shader NAME` still win. |
-| `--no-shader` | `-NoShader` | No shader in ScummVM. The default is the `catmull-rom` preset. Cannot be combined with `--crt`; DOSBox ignores it. |
-| `--shader NAME` | `-Shader NAME` | Use the ScummVM preset `shader/NAME.glslp`. A wrong name lists the available ones. Cannot be combined with `--crt` or `--no-shader`; DOSBox ignores it. |
+| `--picture` | `-Picture` | Ask again how the picture should look, and remember the answer. Cannot be combined with `--crt`, `--no-shader` or `--shader`; DOSBox ignores it. |
+| `--window` | `-Window` | Play in a window instead of full screen. Also on with the environment variable `ZN_WINDOW=1`. |
+| `--crt` | `-Crt` | CRT look with scanlines (ScummVM: `shader/crt.glslp`, DOSBox: `crt-auto`). Also on with the environment variable `ZN_CRT=1`; then `--no-shader`, `--shader NAME` and `--picture` still win. |
+| `--no-shader` | `-NoShader` | No shader in ScummVM for this start. Cannot be combined with `--crt`; DOSBox ignores it. |
+| `--shader NAME` | `-Shader NAME` | Use the ScummVM preset `shader/NAME.glslp` for this start. A wrong name lists the available ones. Cannot be combined with `--crt` or `--no-shader`; DOSBox ignores it. |
 | `--dosbox` | `-Dosbox` | Use DOSBox Staging instead of ScummVM. If it is missing, the launcher stops and does not switch to ScummVM. The subtitle patch works only in ScummVM. |
 | `--dry-run` | `-DryRun` | Show what would start. Nothing is created, remembered or started. |
 | `--help` | `-Help` | List the switches. |
 
+### Choose your picture
+
+The game was drawn at 512x320, and that cannot be raised: a bigger picture is always an enlarged one. How it is enlarged is your choice. On the first start in ScummVM the launcher asks once and remembers the answer:
+
+| Choice | Look |
+|---|---|
+| 1 Smooth | Rounded edges, keeps detail (Catmull-Rom). The default. |
+| 2 Soft | A little blurry, hides the pixels best. |
+| 3 Pixels | Every original pixel crisp and square. |
+| 4 CRT | Like an old monitor, with scanlines. |
+
+To choose again, start with `--picture` (`-Picture` on Windows). Or delete the file `picture` (macOS: in `~/Library/Application Support/Zork Nemesis`, Windows: in `%APPDATA%\Zork Nemesis`, Linux: in `~/.config/zork-nemesis` or `$XDG_CONFIG_HOME/zork-nemesis`); the next start then asks.
+
 ### Shader presets
 
-The game is pre-rendered artwork at 512x320, so a smooth, sharp upscaler fits it better than a pixel-art filter. The default is `catmull-rom`. To compare, start with `--shader NAME` (`-Shader NAME` on Windows):
+To try one preset for a single start, start with `--shader NAME` (`-Shader NAME` on Windows):
 
 | Name | Look |
 |---|---|
-| `catmull-rom` | Bicubic Catmull-Rom: sharper than bilinear, keeps detail. The default. |
-| `sharp-bilinear` | Sharp Bilinear: the former default, a little softer. |
+| `catmull-rom` | Bicubic Catmull-Rom: sharper than bilinear, keeps detail. The choice "Smooth". |
+| `sharp-bilinear` | Sharp Bilinear: square pixels with softened edges. |
 | `sharp-simple` | A simpler Sharp Bilinear. |
 | `crt` | Scanlines and mask, the same as `--crt`. |
 
-The licenses are in [`shader/LICENSE-shaders.md`](shader/LICENSE-shaders.md). For ScummVM's own filter instead of a preset, use `--no-shader` and set `filtering=true` with `ZN_INI_SET="scummvm.filtering=true"`.
+The licenses are in [`shader/LICENSE-shaders.md`](shader/LICENSE-shaders.md).
 
 ### Retina Macs: the picture looks soft
 
@@ -126,7 +141,7 @@ The game runs full screen; the launcher's window stays open behind it. These are
 | What | Keys |
 |---|---|
 | Save or load a game | Ctrl+F5 (Mac: Ctrl+fn+F5) opens the ScummVM menu, then **Save** or **Load** |
-| Leave or enter full screen | Alt+Enter (Mac: Option+Enter) |
+| Leave or enter full screen | Alt+Enter (Mac: Option+Enter); `--window` starts in a window |
 | Quit | macOS: Cmd+Q, Windows: Alt+F4, Linux: Ctrl+Q |
 
 ## Troubleshooting
@@ -165,6 +180,10 @@ Your ScummVM is too old for the settings of this project. The launcher still tri
 The folder from `ZN_GAME_DIR`, `game-path.txt` or the dialog is wrong: it does not exist, or the game is not in it. Pick the folder that contains `ZORKDOS.EXE`, not its parent and not a subfolder. The dialog asks up to three times. If the message says "Fix or remove", correct or remove the setting it names.
 
 "ScummVM could not confirm the game folder" means that `ZORKDOS.EXE` is there, but ScummVM did not recognise the game or did not answer within 20 seconds. Start ScummVM once on its own (macOS may ask whether to open it), quit it and try again.
+
+### macOS: "some game files are only in iCloud"
+
+macOS can move files in *Documents*, *Desktop* and iCloud Drive to iCloud and load them again when needed. That is too slow for the game: it stops at a video, or the launcher does not recognise the folder. In Finder, right-click the game folder, choose **Keep Downloaded** and wait until it is done. Or move the folder somewhere else, for example to `Games` in your home folder.
 
 ### The launcher does not find my Steam game
 

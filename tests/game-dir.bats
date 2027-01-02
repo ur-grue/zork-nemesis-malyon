@@ -489,3 +489,50 @@ FAKE
   [ "$status" -eq 3 ]
   [ "$(cat "$XDG_CONFIG_HOME/zork-nemesis/game-path.txt")" = "$TMP/gone" ]
 }
+
+@test "macOS: a note says when game files are only in iCloud, for a named and for a remembered folder" {
+  fake_scummvm
+  folder="$TMP/Game of mine"
+  make_game "$folder"
+  cat > "$FAKES/ls" <<'FAKE'
+#!/bin/bash
+echo "-rw-r--r--@ 1 me  staff  compressed,dataless 2048 Jan  1 12:00 NEMESIS.ZIX"
+FAKE
+  chmod +x "$FAKES/ls"
+  ZN_GAME_DIR="$folder" start_macos --dry-run
+  [ "$status" -eq 0 ]
+  [ "$(grep -c "only in iCloud" <<< "$output")" = 1 ]
+  mkdir -p "$HOME/Library/Application Support/Zork Nemesis"
+  printf '%s\n' "$folder" > "$HOME/Library/Application Support/Zork Nemesis/game-path.txt"
+  ZN_GAME_DIR="" start_macos --dry-run
+  [[ "$output" == *"(remembered)"* ]]
+  [[ "$output" == *"Keep Downloaded"* ]]
+  ZN_GAME_DIR="$folder" start_linux --dry-run
+  [[ "$output" != *"iCloud"* ]]
+}
+
+@test "macOS: after the iCloud note a refused folder gets no other advice" {
+  fake_scummvm
+  folder="$TMP/Game of mine"
+  mkdir -p "$folder"
+  : > "$folder/zorkdos.exe"
+  printf '#!/bin/bash\necho "-rw-r--r--  1 me  staff  dataless 2048 Jan  1 12:00 x"\n' > "$FAKES/ls"
+  chmod +x "$FAKES/ls"
+  ZN_GAME_DIR="$folder" start_macos --dry-run
+  [ "$status" -eq 3 ]
+  [[ "$output" == *"Keep Downloaded"* ]]
+  [[ "$output" == *"could not confirm"* ]]
+  [[ "$output" != *"Start ScummVM once"* ]]
+}
+
+@test "macOS: no iCloud note when every game file is on the disk, whatever its name" {
+  fake_scummvm
+  folder="$TMP/Game of mine"
+  make_game "$folder"
+  : > "$folder/dataless.txt"
+  printf '#!/bin/bash\necho "-rw-r--r--  1 me  staff  - 2048 Jan  1 12:00 dataless.txt"\n' > "$FAKES/ls"
+  chmod +x "$FAKES/ls"
+  ZN_GAME_DIR="$folder" start_macos --dry-run
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"only in iCloud"* ]]
+}
